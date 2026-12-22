@@ -20,7 +20,7 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir -p www
-          cp index.html shim.js icon-192.png icon-512.png manifest.json www/
+          cp index.html app.html logo.png icon-192.png icon-512.png manifest.json www/
           cp -r fonts www/
       - name: Create Android project
         run: |

@@ -12,7 +12,8 @@
 <script>
 // يحمّل آخر نسخة من التطبيق: المحدّثة إن وُجدت وسليمة، وإلا المرفقة مع التطبيق
 (async () => {
-  const BUNDLED = 6;
+  const BUNDLED = 7;
+  window.APK = BUNDLED;
   let html = null;
   try {
     const v = +localStorage.getItem('ota_v') || 0;

@@ -43,13 +43,14 @@ header p{margin:2px 0 0;font-size:17px;opacity:.9;text-align:right}
 .pick{display:grid;place-items:center;background:#d01c1f;color:#fff;border:0;min-height:54px;font-size:17px;position:relative}
 .pick input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
 .pick:focus-within{outline:3px solid #fff;outline-offset:2px}
-@media(min-width:620px){.find{grid-template-columns:1fr auto}}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gal{background:#fff;color:#1a3f8f}
+@media(min-width:620px){.find{grid-template-columns:1fr 330px}}
 </style>
 <header><div class="w">
 <div class="hd"><img class="lg" src="logo.png" alt="شعار القرحي للتجارة"><div class="nm"><h1>القرحي للتجارة</h1><p><bdi lang="en">Al-Qarhi Trading</bdi></p></div><button id="setb">الإعدادات</button></div>
 <div class="find">
 <input id="q" type="search" placeholder="ابحث عن الصنف" aria-label="ابحث عن الصنف" autocomplete="off">
-<label class="pick" id="pickBox">أضف صور الفواتير<input id="photos" type="file" accept="image/*" multiple aria-label="أضف صور الفواتير"></label>
+<div class="picks"><label class="pick" id="camBox">صوّر الفاتورة<input id="cam" type="file" accept="image/*" capture="environment" aria-label="صوّر الفاتورة بالكاميرا"></label><label class="pick gal" id="pickBox">اختر من المعرض<input id="photos" type="file" accept="image/*" multiple aria-label="اختر صور الفواتير من المعرض"></label></div>
 </div>
 </div></header>
 
@@ -241,7 +242,7 @@ function draw(){
   if(!loaded)return;
   const ws=norm($('q').value).split(' ').filter(Boolean),open=new Set([...document.querySelectorAll('#list details[open]')].map(d=>d.dataset.k));
   let h='',n=0;
-  if(!inv.length){$('list').innerHTML=empty('ما في فواتير بعد','اضغط «أضف صور الفواتير» واختر الصور من الاستوديو، حتى لو كانت كثيرة دفعة واحدة.')+'<div style="text-align:center"><button class="link" data-new>أو أدخل فاتورة بيدك</button></div>';return}
+  if(!inv.length){$('list').innerHTML=empty('ما في فواتير بعد','صوّر الفاتورة بالكاميرا، أو اختر صور الفواتير من المعرض، حتى لو كانت كثيرة دفعة واحدة.')+'<div style="text-align:center"><button class="link" data-new>أو أدخل فاتورة بيدك</button></div>';return}
   if(tab==='items'){
     const g=groups().filter(a=>hit(a.map(x=>x.it.name+' '+(x.it.code||'')).join(' ')+' '+(a[0].it.unit||''),ws)).sort((a,b)=>when(b[0].v).localeCompare(when(a[0].v)));
     n=g.length;
@@ -386,7 +387,11 @@ async function run(){
   }
   busy=false;drawQ();draw();
 }
-$('photos').addEventListener('change',e=>{
+$('cam').addEventListener('click',e=>{ // النسخ القديمة من تطبيق الأندرويد لا تفتح الكاميرا
+  if(window.Capacitor&&!(window.APK>=7)){e.preventDefault();say('زر الكاميرا يحتاج تثبيت النسخة الجديدة مرة واحدة فوق القديمة، وبياناتك تبقى. ');
+    const a=document.createElement('a');a.href=document.querySelector('#apk a').href;a.textContent='حمّل النسخة الجديدة';a.style.color='var(--link)';$('note').append(a)}
+});
+for(const f of['photos','cam'])$(f).addEventListener('change',e=>{
   const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
   if(!db||!loaded)return say('التطبيق ما زال يفتح بياناتك. انتظر لحظات ثم اختر الصور مرة ثانية.');
   if(!sample||!lim?.images)return say('قراءة الصور غير متاحة الآن. أغلق التطبيق وافتحه.');
@@ -421,7 +426,7 @@ else if(C.hot?.ready)C.hot.ready(start);else start(C.hot?.data);
 <script>
 {
 /* ---------- التحديث: يتنزل من GitHub ويتطبق عند إعادة الفتح ---------- */
-const APP_V=6;
+const APP_V=7;
 const FROM=['https://raw.githubusercontent.com/albkalyhsan-droid/alqarhi-trading/main/','https://cdn.jsdelivr.net/gh/albkalyhsan-droid/alqarhi-trading@main/','https://albkalyhsan-droid.github.io/alqarhi-trading/'];
 const el=i=>document.getElementById(i),tell=t=>el('ust').textContent=t;
 const pull=(u,ms)=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),ms);return fetch(u+'?t='+Date.now(),{signal:c.signal,cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).finally(()=>clearTimeout(k))};

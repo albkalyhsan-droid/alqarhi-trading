@@ -31,6 +31,8 @@ jobs:
           JSON
           npx cap add android
           sed -i 's#<string name="app_name">.*</string>#<string name="app_name">القرحي</string>#; s#<string name="title_activity_main">.*</string>#<string name="title_activity_main">القرحي</string>#' android/app/src/main/res/values/strings.xml
+          sed -i 's#</manifest>#    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -q IMAGE_CAPTURE android/app/src/main/AndroidManifest.xml
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             for f in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
               if [ -f android/app/src/main/res/mipmap-$d/$f ]; then cp icon-512.png android/app/src/main/res/mipmap-$d/$f; fi

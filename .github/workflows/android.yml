@@ -1,0 +1,82 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          cp index.html shim.js icon-192.png icon-512.png manifest.json www/
+          cp -r fonts www/
+      - name: Create Android project
+        run: |
+          npm init -y > /dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/share@6 @capacitor/filesystem@6
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.alqarhi.trading","appName":"Al-Qarhi Trading","webDir":"www"}
+          JSON
+          npx cap add android
+          sed -i 's#<string name="app_name">.*</string>#<string name="app_name">القرحي</string>#; s#<string name="title_activity_main">.*</string>#<string name="title_activity_main">القرحي</string>#' android/app/src/main/res/values/strings.xml
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for f in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
+              if [ -f android/app/src/main/res/mipmap-$d/$f ]; then cp icon-512.png android/app/src/main/res/mipmap-$d/$f; fi
+            done
+          done
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
+          grep minSdk android/variables.gradle
+          cat >> android/app/build.gradle <<GRADLE
+          android {
+              signingConfigs {
+                  fixed {
+                      storeFile file("\${rootDir}/../debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes { debug { signingConfig signingConfigs.fixed } }
+              defaultConfig { versionCode ${{ github.run_number }}; versionName "1.${{ github.run_number }}" }
+          }
+          GRADLE
+          tail -14 android/app/build.gradle
+      - name: Build APK
+        run: |
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+          cd android
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log
+          cp app/build/outputs/apk/debug/app-debug.apk ../alqarhi.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: تطبيق القرحي ${{ github.run_number }}
+          files: alqarhi.apk
+          make_latest: true
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          tail -c 60000 build.log > build-tail.log || echo "no log" > build-tail.log
+      - uses: softprops/action-gh-release@v2
+        if: failure()
+        with:
+          tag_name: buildlog-${{ github.run_number }}
+          name: build log ${{ github.run_number }}
+          files: build-tail.log
+          prerelease: true
+          make_latest: false

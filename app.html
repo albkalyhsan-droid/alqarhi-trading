@@ -144,8 +144,10 @@ dialog label{display:block;font-size:14px;color:var(--soft)}
   // كل محاولة لها وقت محدد حتى لا تعلق القراءة إذا كان الإنترنت ضعيفاً
   async function json(prompt, { images, signal, onStep = () => {} }) {
     const key = get('key'); if (!key) throw { code: 'nokey' };
-    const body = JSON.stringify({ contents: [{ parts: [...await Promise.all(images.map(async b => ({ inline_data: { mime_type: b.type || 'image/jpeg', data: await b64(b) } }))), { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
-    const limit = body.length > 1.2e6 ? 150000 : 90000;
+    const pics = await Promise.all(images.map(async b => ({ inline_data: { mime_type: b.type || 'image/jpeg', data: await b64(b) } })));
+    // تفكير أقل = رد أسرع. إذا رفض النموذج الإعداد نرسل بدونه
+    const make = think => JSON.stringify({ contents: [{ parts: [...pics, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0, ...(think ? { thinkingConfig: think } : {}) } });
+    let plain = false; const limit = images.reduce((a, b) => a + b.size * 1.34, 0) > 1.2e6 ? 150000 : 90000;
     let last = { code: 'busy' }, slow = 0;
     const rest = async ms => { for (let t = 0; t < ms; t += 250) { if (signal?.aborted) throw { code: 'stopped' }; await wait(250); } };
     for (const m of ['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']) for (let n = 0; n < 2; n++) {
@@ -154,7 +156,7 @@ dialog label{display:block;font-size:14px;color:var(--soft)}
       const k = setTimeout(() => { late = true; c.abort(); }, limit); signal?.addEventListener('abort', stop);
       onStep('أُرسلت إلى Google، ننتظر الرد');
       try {
-        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, signal: c.signal });
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: make(plain ? null : m.startsWith('gemini-2.5') ? { thinkingBudget: 512 } : { thinkingLevel: 'low' }), signal: c.signal });
         j = await r.json().catch(e => { if (c.signal.aborted) throw e; return {}; });
       } catch {
         if (signal?.aborted) throw { code: 'stopped' };
@@ -168,6 +170,7 @@ dialog label{display:block;font-size:14px;color:var(--soft)}
         if (!day && !n) { onStep('Google طلب الانتظار قليلاً'); await rest(20000); continue; } break;
       }
       if (r.status >= 500) { last = { code: 'busy', why: String(r.status) }; if (!n) { onStep('خوادم Google مشغولة، نعيد المحاولة'); await rest(3000); } continue; }
+      if (r.status === 400 && !plain && !/api key|location/i.test(why)) { plain = true; n--; continue; }
       if (!r.ok) throw /location/i.test(why) ? { code: 'region' } : r.status === 401 || /api key/i.test(why) ? { code: 'badkey' } : { code: 'refused', why: r.status + ' ' + why };
       const t = (j?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
       try { const v = JSON.parse(t.replace(/^\s*```(json)?|```\s*$/g, '').trim()); return Array.isArray(v) ? v[0] : v; } catch { throw { code: 'invalid_json' }; }
@@ -351,7 +354,7 @@ async function one(j){
   let a=null;
   if(!j.keep)j.nopic=true;else if(assets)try{a=await assets.upload(j.keep);o.img=a.id}catch(e){j.nopic=true}
   try{await db.doc('invoices/'+crypto.randomUUID()).set(o)}catch(e){if(a)assets.delete(a.id).catch(()=>{});throw{code:'save'}}
-  j.count=o.items.length;
+  j.count=o.items.length;j.sec=Math.round((Date.now()-j.t0)/1000);
 }
 function drawQ(){
   const done=queue.filter(j=>j.s==='done'||j.s==='dup').length,fail=queue.filter(j=>j.s==='fail').length,wait=queue.filter(j=>j.s==='wait').length;
@@ -360,7 +363,7 @@ function drawQ(){
   document.querySelector('#bar i').style.width=(queue.length?done/queue.length*100:0)+'%';
   const T={wait:'في الانتظار',dup:'مضافة من قبل، لم تتكرر'};
   const list=queue.filter(j=>j.s!=='wait').slice(-6).reverse();
-  $('ql').innerHTML=list.map(j=>`<li>صورة ${queue.indexOf(j)+1}: ${esc(j.s==='run'?`${j.step}… ${Math.round((Date.now()-j.t0)/1000)} ثانية`:j.s==='done'?`تمت، عدد الأصناف ${j.count}${j.nopic?' (لم تُحفظ الصورة)':''}`:j.s==='fail'?j.msg:T[j.s])}</li>`).join('')+(wait?`<li>في الانتظار: ${wait}</li>`:'');
+  $('ql').innerHTML=list.map(j=>`<li>صورة ${queue.indexOf(j)+1}: ${esc(j.s==='run'?`${j.step}… ${Math.round((Date.now()-j.t0)/1000)} ثانية`:j.s==='done'?`تمت، عدد الأصناف ${j.count}، خلال ${j.sec} ثانية${j.nopic?' (لم تُحفظ الصورة)':''}`:j.s==='fail'?j.msg:T[j.s])}</li>`).join('')+(wait?`<li>في الانتظار: ${wait}</li>`:'');
   $('resume').hidden=busy||!(fail+wait);$('clear').hidden=busy;$('stop').hidden=!busy;
 }
 async function run(){
@@ -417,7 +420,7 @@ else if(C.hot?.ready)C.hot.ready(start);else start(C.hot?.data);
 <script>
 {
 /* ---------- التحديث: يتنزل من GitHub ويتطبق عند إعادة الفتح ---------- */
-const APP_V=4;
+const APP_V=5;
 const FROM=['https://raw.githubusercontent.com/albkalyhsan-droid/alqarhi-trading/main/','https://cdn.jsdelivr.net/gh/albkalyhsan-droid/alqarhi-trading@main/','https://albkalyhsan-droid.github.io/alqarhi-trading/'];
 const el=i=>document.getElementById(i),tell=t=>el('ust').textContent=t;
 const pull=(u,ms)=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),ms);return fetch(u+'?t='+Date.now(),{signal:c.signal,cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).finally(()=>clearTimeout(k))};

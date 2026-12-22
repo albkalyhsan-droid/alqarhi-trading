@@ -34,7 +34,7 @@ bdi{unicode-bidi:isolate}
 </head>
 <body>
 <style>
-header{background:var(--blue);color:#fff;padding-block:20px 24px;border-bottom:6px solid #d01c1f}header .lg{width:66px;height:66px;flex:none;border-radius:50%;box-shadow:0 0 0 3px #fff}.nm{flex:1}body::before{content:"";position:fixed;z-index:-1;inset:auto 0 6vh;margin:auto;width:min(86vw,460px);aspect-ratio:1;background:url(logo.png) center/contain no-repeat;opacity:.13;pointer-events:none}html{background:var(--bg)}
+header{background:var(--blue);color:#fff;padding-block:20px 24px;border-bottom:6px solid #d01c1f}header .lg{width:66px;height:66px;flex:none;border-radius:50%;box-shadow:0 0 0 3px #fff}.nm{flex:1}body::before{content:"";position:fixed;z-index:-1;inset:auto 0 6vh;margin:auto;width:min(86vw,460px);aspect-ratio:1;background:url(logo.png) center/contain no-repeat;opacity:.07;pointer-events:none}html{background:var(--bg)!important;height:auto!important}body{background:none!important;height:auto!important}
 header h1{font-size:clamp(19px,5.4vw,36px);white-space:nowrap;font-weight:700}
 header p{margin:2px 0 0;font-size:17px;opacity:.9;text-align:right}
 .find{display:grid;gap:10px}.hd{margin-bottom:18px;display:flex;gap:12px;justify-content:space-between;align-items:center}#setb{padding-inline:12px;font-size:15px;background:none;color:#fff;border-color:#8f9fe0}
@@ -216,6 +216,7 @@ const num=v=>{if(v==null||v==='')return null;const s=lat(v).replace(/٫/g,'.').r
 const norm=s=>lat(s).toLowerCase().normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^\p{L}\p{N}.]+/gu,' ').trim();
 const fmt=n=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:4});
 const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const CUR={SAR:'ريال سعودي',SR:'ريال سعودي',YER:'ريال يمني',YR:'ريال يمني',USD:'دولار','$':'دولار',AED:'درهم',CNY:'يوان',RMB:'يوان'};const money=c=>CUR[String(c||'').trim().toUpperCase()]||c||'';
 const show=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?`<bdi dir="ltr">${d.split('-').reverse().join('/')}</bdi>`:'بدون تاريخ';
 const when=v=>v.date||day(v.createdAt||0);
 const bad=(it,v)=>!v.checked&&(it.price==null||it.unsure||(it.qty!=null&&it.total!=null&&Math.abs(it.qty*it.price-it.total)>Math.max(.01,Math.abs(it.total)*.01)));
@@ -244,9 +245,9 @@ function draw(){
   if(tab==='items'){
     const g=groups().filter(a=>hit(a.map(x=>x.it.name+' '+(x.it.code||'')).join(' ')+' '+(a[0].it.unit||''),ws)).sort((a,b)=>when(b[0].v).localeCompare(when(a[0].v)));
     n=g.length;
-    h=g.slice(0,max).map(a=>{const {it,v}=a[0],k=norm(it.name)+'|'+norm(it.unit);return `<article class="row"><div class="top"><h2>${esc(it.name)}</h2><div class="price"><bdi>${fmt(it.price)}</bdi><small>${esc([v.currency,it.unit&&'لكل '+it.unit].filter(Boolean).join(' '))||'سعر الشراء'}</small></div></div>
+    h=g.slice(0,max).map(a=>{const {it,v}=a[0],k=norm(it.name)+'|'+norm(it.unit);return `<article class="row"><div class="top"><h2>${esc(it.name)}</h2><div class="price"><bdi>${fmt(it.price)}</bdi><small>${esc([money(v.currency),it.unit&&'لكل '+it.unit].filter(Boolean).join(' '))||'سعر الشراء'}</small></div></div>
 <p class="meta">${esc(v.supplier||'مورد غير معروف')}، ${show(v.date)}</p>${bad(it,v)?'<span class="flag">راجع السعر على الصورة</span><br>':''}<button class="link" data-inv="${esc(v.id)}">افتح الفاتورة</button>
-${a.length>1?`<details data-k="${esc(k)}"${open.has(k)?' open':''}><summary>مشتريات سابقة: ${a.length-1}</summary><div class="old">${a.slice(1).map(x=>`<span>${show(x.v.date)}</span><span>${esc(x.v.supplier||'مورد غير معروف')}</span><b><bdi>${fmt(x.it.price)}</bdi> ${esc(x.v.currency||'')}</b>`).join('')}</div></details>`:''}</article>`}).join('');
+${a.length>1?`<details data-k="${esc(k)}"${open.has(k)?' open':''}><summary>مشتريات سابقة: ${a.length-1}</summary><div class="old">${a.slice(1).map(x=>`<span>${show(x.v.date)}</span><span>${esc(x.v.supplier||'مورد غير معروف')}</span><b><bdi>${fmt(x.it.price)}</bdi> ${esc(money(x.v.currency))}</b>`).join('')}</div></details>`:''}</article>`}).join('');
   }else{
     const g=inv.filter(v=>hit([v.supplier,v.number,...(v.items||[]).map(i=>i.name)].join(' '),ws)).sort((a,b)=>when(b).localeCompare(when(a))||(b.createdAt||0)-(a.createdAt||0));
     n=g.length;
@@ -420,7 +421,7 @@ else if(C.hot?.ready)C.hot.ready(start);else start(C.hot?.data);
 <script>
 {
 /* ---------- التحديث: يتنزل من GitHub ويتطبق عند إعادة الفتح ---------- */
-const APP_V=5;
+const APP_V=6;
 const FROM=['https://raw.githubusercontent.com/albkalyhsan-droid/alqarhi-trading/main/','https://cdn.jsdelivr.net/gh/albkalyhsan-droid/alqarhi-trading@main/','https://albkalyhsan-droid.github.io/alqarhi-trading/'];
 const el=i=>document.getElementById(i),tell=t=>el('ust').textContent=t;
 const pull=(u,ms)=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),ms);return fetch(u+'?t='+Date.now(),{signal:c.signal,cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).finally(()=>clearTimeout(k))};

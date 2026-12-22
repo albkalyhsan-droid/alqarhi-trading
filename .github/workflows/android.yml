@@ -60,7 +60,11 @@ jobs:
           cd android
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log
+          for n in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log; then break; fi
+            [ $n = 4 ] && exit 1
+            sleep 60
+          done
           cp app/build/outputs/apk/debug/app-debug.apk ../alqarhi.apk
       - uses: softprops/action-gh-release@v2
         with:
